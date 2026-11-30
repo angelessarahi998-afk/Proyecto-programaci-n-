@@ -391,15 +391,15 @@ def crear_entrada(parent, show=None, width=None):
     return tk.Entry(parent, **kw)
 
 
-def crear_boton(parent, texto, comando, color=GUINDA, hover=None):
+def crear_boton(parent, texto, comando, color=GUINDA, hover=None, ancho=24):
     if hover is None:
         hover = VERDE_EXCEL_HOVER if color == VERDE_EXCEL else (GUINDA_HOVER if color == GUINDA else GUINDA_OSCURO)
     btn = tk.Button(
         parent, text=texto, command=comando, bg=color, fg=BLANCO,
         activebackground=hover, activeforeground=BLANCO, relief="flat",
-        cursor="hand2", font=("Arial", tam_fuente(10), "bold"),
-        padx=max(14, int(20 * obtener_escala())),
-        pady=max(8, int(11 * obtener_escala())),
+        cursor="hand2", font=("Arial", 10, "bold"),
+        width=ancho, height=1,
+        padx=8, pady=6,
         bd=0
     )
     btn.bind("<Enter>", lambda e: safe_configure(btn, bg=hover))
