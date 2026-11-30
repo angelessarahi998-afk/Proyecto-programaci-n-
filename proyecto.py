@@ -1689,4 +1689,5 @@ root.bind("<Escape>", salir_pantalla_completa)
 
 configurar_pantalla_completa(True)
 mostrar_login()
+root.state('zoomed')
 root.mainloop()
