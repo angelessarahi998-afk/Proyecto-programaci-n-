@@ -1386,9 +1386,32 @@ def mostrar_cartas():
     form = tk.Frame(panel_contenido, bg=BLANCO, padx=22, pady=22, highlightbackground=GRIS_BORDE, highlightthickness=1)
     form.pack(fill="x", pady=(0, 18))
     tk.Label(form, text="Alumno:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=0, column=0, sticky="w", pady=6)
-    ops=[f'{a["nombre"]} | {a["grupo"]}' for a in alumnos_ordenados()]
-    sel=ttk.Combobox(form, values=ops, state="readonly", font=("Arial", 11)); sel.grid(row=0, column=1, sticky="ew", padx=8, pady=6); sel.current(0)
-    tk.Label(form, text="Nombre del tutor:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=1, column=0, sticky="w", pady=6)
+ops = [f'{a["nombre"]} | {a["grupo"]}' for a in alumnos_ordenados()]
+
+sel = ttk.Combobox(
+    form,
+    values=ops,
+    font=("Arial", 11)
+)
+sel.grid(row=0, column=1, sticky="ew", padx=8, pady=6)
+
+def filtrar_alumnos(event=None):
+    texto = sel.get().strip()
+
+    if texto:
+        coincidencias = [
+            alumno for alumno in ops
+            if texto.casefold() in alumno.split(" | ")[0].casefold()
+        ]
+    else:
+        coincidencias = ops
+
+    sel["values"] = coincidencias
+    sel.set(texto)
+
+sel.bind("<KeyRelease>", filtrar_alumnos)
+
+tk.Label(form, text="Nombre del tutor:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=1, column=0, sticky="w", pady=6)
     et=tk.Entry(form, font=("Arial", 11), relief="solid", bd=1); et.grid(row=1, column=1, sticky="ew", padx=8, pady=6, ipady=4)
     tk.Label(form, text="Motivo:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=2, column=0, sticky="nw", pady=6)
     em=tk.Text(form, height=4, wrap="word", relief="solid", bd=1, font=("Arial", 11)); em.grid(row=2, column=1, sticky="ew", padx=8, pady=6)
