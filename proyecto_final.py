@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 import mysql.connector
 from mysql.connector import Error
-
+#SARAHI AGREGO LA CONEXCION CON LA BASE DE DATOS
 DB_CONFIG = {
     "host": "localhost",
     "port": 3306,
@@ -30,22 +30,23 @@ USUARIOS_DOCENTES = {
 USUARIO_DIRECTOR = "director"
 CONTRASENA_DIRECTOR = "Director123"
 
+#MALILLANY CAMBIO COLORES DE LA APLICACION
 GUINDA = "#800000"
 GUINDA_OSCURO = "#570000"
 BLANCO = "#FFFFFF"
-FONDO = "#FFF8F6"
+FONDO = "#FFF8F6" #COLOR CAMBIADO
 TEXTO = "#332629"
 GRIS_BORDE = "#EAD9D9"
 ROSA = "#F3C6D3"
 ROSA_CLARO = "#FCE8EE"
 DORADO = "#E8B85A"
-MENTA = "#B9DCCB"
+MENTA = "#B9DCCB" #COLOR CAMBIADO
 MENTA_OSCURO = "#39785C"
 LILA = "#952F57"
-AZUL = "#A0522D"
+AZUL = "#A0522D" #COLOR CAMBIADO
 CORAL = "#E99A8B"
 CREMA = "#FFF0D5"
-PALETA = [GUINDA, "#B85C70", "#D49A42", "#5B9A7A", "#8A75B5", "#5C8FB8"]
+PALETA = [GUINDA, "#B85C70", "#D49A42", "#5B9A7A", "#8A75B5", "#5C8FB8"] #COLORES CAMBIADO
 
 alumnos = []
 registros = []
@@ -64,8 +65,8 @@ def conectar_bd():
     return mysql.connector.connect(**DB_CONFIG)
 
 
-# SCRIPT SQL DE LA BASE DE DATOS
-# Se conserva en un solo bloque, con el formato de script mostrado en la imagen.
+# ERIK Y JADE AGREGARON SCRIPT SQL DE LA BASE DE DATOS
+
 SCRIPT_BASE_DATOS = """
 CREATE DATABASE IF NOT EXISTS sistema_escolar
 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -92,6 +93,9 @@ CREATE TABLE IF NOT EXISTS alumnos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(200) NOT NULL,
     grupo VARCHAR(10) NOT NULL,
+    tutor VARCHAR(200) DEFAULT '',
+    parentesco_tutor VARCHAR(80) DEFAULT '',
+    telefono_tutor VARCHAR(30) DEFAULT '',
     UNIQUE KEY uq_alumno_grupo (nombre, grupo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -136,6 +140,29 @@ CREATE TABLE IF NOT EXISTS documentos_pdf (
 """
 
 
+def asegurar_columnas_tutor():
+    """Agrega campos de tutor si la base ya existía de una versión anterior."""
+    con = conectar_bd()
+    try:
+        cur = con.cursor()
+        columnas = {
+            "tutor": "VARCHAR(200) DEFAULT ''",
+            "parentesco_tutor": "VARCHAR(80) DEFAULT ''",
+            "telefono_tutor": "VARCHAR(30) DEFAULT ''",
+        }
+        for nombre, definicion in columnas.items():
+            cur.execute(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS "
+                "WHERE TABLE_SCHEMA=%s AND TABLE_NAME='alumnos' AND COLUMN_NAME=%s",
+                (DB_CONFIG["database"], nombre)
+            )
+            if cur.fetchone()[0] == 0:
+                cur.execute(f"ALTER TABLE alumnos ADD COLUMN {nombre} {definicion}")
+        con.commit()
+    finally:
+        con.close()
+
+
 def inicializar_base_datos():
     """Crea la base y sus tablas ejecutando el script SQL definido arriba."""
     con = conectar_servidor()
@@ -172,7 +199,9 @@ def cargar_base_datos():
         filas_docentes = cur.fetchall()
         if filas_docentes:
             USUARIOS_DOCENTES = {d["usuario"]: {"pass": d["contrasena"], "grupo": d["grupo"], "nombre_real": d["nombre_real"]} for d in filas_docentes}
-        cur.execute("SELECT nombre, grupo FROM alumnos ORDER BY grupo, nombre")
+        cur.execute("SELECT nombre, grupo, COALESCE(tutor,'') AS tutor, "
+                    "COALESCE(parentesco_tutor,'') AS parentesco_tutor, "
+                    "COALESCE(telefono_tutor,'') AS telefono_tutor FROM alumnos ORDER BY grupo, nombre")
         alumnos = cur.fetchall()
         cur.execute("SELECT fecha, nombre, grupo, estado, docente FROM registros")
         registros = cur.fetchall()
@@ -206,6 +235,7 @@ def contar_faltas(nombre, grupo):
     return sum(1 for r in registros
                if r["nombre"] == nombre and r["grupo"] == grupo and r["estado"] == "Falta")
 
+# ADRIANA AGREGA LOS KPIS PARA MARCAR LAS ALERTAS
 
 def nivel_alerta(faltas):
     if faltas == 1:
@@ -218,6 +248,7 @@ def nivel_alerta(faltas):
 
 try:
     inicializar_base_datos()
+    asegurar_columnas_tutor()
     cargar_base_datos()
 except Error as e:
     aviso = tk.Tk()
@@ -296,7 +327,7 @@ def tarjeta_color(parent, titulo, valor, color, icono="✦"):
              font=("Arial", 25, "bold")).pack(anchor="w")
     return caja
 
-
+# SARAHI AGREGA DIBUJOS PARA LA APLICACION
 def dibujo_escolar(parent, ancho=280, alto=150):
     """Ilustración vectorial hecha con Canvas; no requiere imágenes externas."""
     c = tk.Canvas(parent, width=ancho, height=alto, bg=ROSA_CLARO, highlightthickness=0)
@@ -319,6 +350,7 @@ def dibujo_escolar(parent, ancho=280, alto=150):
                   fill=GUINDA, font=("Arial", 8, "bold"))
     return c
 
+#ADRIANA AGREGO GRAFICA
 
 def grafico_barras(parent, etiquetas, valores, titulo="Alumnos por grupo", colores=None):
     """Gráfico de barras nativo de Tkinter, sin instalar matplotlib."""
@@ -380,6 +412,7 @@ def grafico_dona(parent, valores, etiquetas, colores, titulo="Resumen de asisten
                  font=("Arial", 9, "bold")).pack(side="left")
     return marco
 
+# ERIK AGREGO APARTADO PARA IMPORTACION 
 
 def exportar_txt(nombre, contenido):
     ruta = filedialog.asksaveasfilename(title="Guardar archivo", defaultextension=".txt", initialfile=nombre, filetypes=[("Archivo de texto", "*.txt")])
@@ -388,7 +421,17 @@ def exportar_txt(nombre, contenido):
         with open(ruta, "w", encoding="utf-8") as archivo: archivo.write(contenido)
         messagebox.showinfo("Guardado", "Archivo guardado correctamente.")
     except OSError as e: messagebox.showerror("Error", f"No se pudo guardar:\n{e}")
-def alumnos_ordenados(): return sorted(alumnos, key=lambda a: (a["grupo"].lower(), a["nombre"].lower()))
+def clave_apellidos(nombre):
+    partes = nombre.strip().split()
+    if len(partes) >= 3:
+        return (partes[-2].casefold(), partes[-1].casefold(), " ".join(partes[:-2]).casefold())
+    if len(partes) == 2:
+        return (partes[-1].casefold(), "", partes[0].casefold())
+    return (nombre.casefold(), "", "")
+
+
+def alumnos_ordenados():
+    return sorted(alumnos, key=lambda a: (a["grupo"], clave_apellidos(a["nombre"])))
 def alumnos_de_mi_grupo():
     if rol_actual == "director": return alumnos_ordenados()
     return [a for a in alumnos_ordenados() if a["grupo"] == grupo_actual]
@@ -434,9 +477,22 @@ def mostrar_login():
     eu.pack(ipady=10, pady=(0, 17), fill="x")
     tk.Label(cont, text="CONTRASEÑA", bg=BLANCO, fg=GUINDA,
              font=("Arial", 9, "bold")).pack(anchor="w", pady=(0, 5))
-    ec = tk.Entry(cont, show="●", width=31, font=("Arial", 12), relief="flat",
+    fila_password = tk.Frame(cont, bg=BLANCO)
+    fila_password.pack(fill="x", pady=(0, 24))
+    ec = tk.Entry(fila_password, show="●", font=("Arial", 12), relief="flat",
                   bg="#FFF8FA", highlightthickness=1, highlightbackground=ROSA)
-    ec.pack(ipady=10, pady=(0, 24), fill="x")
+    ec.pack(side="left", ipady=10, fill="x", expand=True)
+
+#ERIK AGREGO BOTON PARA MOSTRAR CONTRASEÑA
+    def alternar_password():
+        visible = ec.cget("show") == ""
+        ec.configure(show="●" if visible else "")
+        boton_ver.configure(text="Mostrar" if visible else "Ocultar")
+    boton_ver = tk.Button(fila_password, text="Mostrar", command=alternar_password,
+                          bg=GUINDA, fg=BLANCO, activebackground=GUINDA_OSCURO,
+                          activeforeground=BLANCO, relief="flat", bd=0,
+                          font=("Arial", 8, "bold"), padx=9, cursor="hand2")
+    boton_ver.pack(side="left", padx=(7, 0), ipady=9)
     def ingresar(event=None):
         global usuario_actual, rol_actual, grupo_actual, nombre_real_actual
         u = eu.get().strip(); p = ec.get()
@@ -519,6 +575,7 @@ def descargar_plantilla_excel():
     except Exception as e:
         messagebox.showerror("Error", f"No se pudo crear la plantilla:\n{e}")
 
+# ADRIANA CAMBIO DATOS PARA LA IMPORTACION
 
 def importar_alumnos_excel():
     """Importa alumnos desde .xlsx y los inserta sin borrar datos existentes."""
@@ -618,7 +675,7 @@ def importar_alumnos_excel():
     except Exception as e:
         messagebox.showerror("Error al importar", f"No se pudo leer o importar el archivo.\n\nDetalle: {e}")
 
-
+#SARAHI AGREGA APARTADO PARA SUBIR PDF
 
 def obtener_documentos_pdf():
     """Lista los PDF que puede consultar el usuario actual."""
@@ -810,7 +867,7 @@ def mostrar_sistema():
     if rol_actual == "docente":
         opciones = [("Inicio", mostrar_inicio), (f"Mi Grupo: {grupo_actual}", mostrar_asistencia), ("Incidencias", mostrar_incidencias), ("Documentos PDF", mostrar_documentos_pdf)]
     else:
-        opciones = [("Inicio", mostrar_inicio), ("Usuarios y Contraseñas", mostrar_usuarios), ("Gestionar docentes", mostrar_gestion_docentes), ("Notificaciones y alertas", mostrar_notificaciones), ("Registrar alumnos", mostrar_registro_alumnos), ("Carga masiva Excel", mostrar_carga_masiva), ("Lista de alumnos", mostrar_lista_alumnos), ("Reporte general", mostrar_reporte_general), ("Indicadores KPI", mostrar_kpis), ("Reportes completos", mostrar_reportes_completos), ("Cartas compromiso", mostrar_cartas), ("Documentos PDF", mostrar_documentos_pdf)]
+        opciones = [("Inicio", mostrar_inicio), ("Usuarios y Contraseñas", mostrar_usuarios), ("Gestionar docentes", mostrar_gestion_docentes), ("Notificaciones y alertas", mostrar_notificaciones), ("Registrar alumnos", mostrar_registro_alumnos), ("Carga masiva Excel", mostrar_carga_masiva), ("Lista de alumnos", mostrar_lista_alumnos), ("Reportes generales", mostrar_reporte_general), ("Reportes completos", mostrar_reportes_completos), ("Cartas compromiso", mostrar_cartas), ("Documentos PDF", mostrar_documentos_pdf)]
     # Todo el menú lateral conserva una sola identidad visual en color guinda.
     # Los botones usan guinda uniforme y solo oscurecen al pasar/activar.
     for txt, fun in opciones:
@@ -947,6 +1004,7 @@ def mostrar_gestion_docentes():
     crear_boton(botones, "Limpiar", lambda: ( [e.delete(0,"end") for e in campos.values()], grupo.set("1°"), seleccionado.update(usuario=None), tabla.selection_remove(tabla.selection()) ), "#777777").pack(side="left", padx=4)
     actualizar()
 
+#SARAHI Y ADRIANA AGREGAN EL APARTADO DE NOTIFICACIONES
 
 def mostrar_notificaciones():
     if rol_actual != "director": return
@@ -997,26 +1055,51 @@ def mostrar_registro_alumnos():
     eg = ttk.Combobox(form, values=["1°","2°","3°","4°","5°","6°"], state="readonly", font=("Arial", 11))
     eg.grid(row=3, column=0, columnspan=2, sticky="ew", ipady=4, pady=(0, 20))
     eg.set("1°")
+    tk.Label(form, text="Nombre del tutor:", bg=BLANCO, fg=TEXTO, font=("Arial", 10, "bold")).grid(row=4, column=0, sticky="w", pady=(0, 6))
+    et = tk.Entry(form, font=("Arial", 11), relief="solid", bd=1)
+    et.grid(row=5, column=0, columnspan=2, sticky="ew", ipady=6, pady=(0, 10))
+    tk.Label(form, text="Parentesco:", bg=BLANCO, fg=TEXTO, font=("Arial", 10, "bold")).grid(row=6, column=0, sticky="w", pady=(0, 6))
+    ep = tk.Entry(form, font=("Arial", 11), relief="solid", bd=1)
+    ep.grid(row=7, column=0, sticky="ew", ipady=6, pady=(0, 10), padx=(0, 8))
+    tk.Label(form, text="Teléfono del tutor:", bg=BLANCO, fg=TEXTO, font=("Arial", 10, "bold")).grid(row=6, column=1, sticky="w", pady=(0, 6))
+    tel = tk.Entry(form, font=("Arial", 11), relief="solid", bd=1)
+    tel.grid(row=7, column=1, sticky="ew", ipady=6, pady=(0, 10))
     form.grid_columnconfigure(0, weight=1)
-    tabla = crear_tabla(panel_contenido, ("nombre","grupo"), ("Nombre del Alumno","Grupo Asignado"), altura=10)
+    form.grid_columnconfigure(1, weight=1)
+    tabla = crear_tabla(panel_contenido, ("nombre","grupo","tutor","parentesco","telefono"), ("Nombre del Alumno","Grupo Asignado","Tutor","Parentesco","Teléfono"), altura=10)
     def act():
         tabla.delete(*tabla.get_children())
-        for a in alumnos_ordenados(): tabla.insert("", "end", values=(a["nombre"], a["grupo"]))
+        for a in alumnos_ordenados():
+            tabla.insert("", "end", values=(a["nombre"], a["grupo"], a.get("tutor",""),
+                                             a.get("telefono_tutor","")))
     def guardar():
         n=en.get().strip(); g=eg.get().strip()
+        tutor=et.get().strip(); telefono=tel.get().strip()
         if not n or not g:
             messagebox.showwarning("Campos incompletos", "Escribe el nombre completo y el grupo."); return
         existe = any(a["nombre"].casefold()==n.casefold() and a["grupo"]==g for a in alumnos)
         if existe:
             messagebox.showwarning("Alumno existente", "Ese alumno ya está registrado en ese grupo."); return
-        alumnos.append({"nombre": n, "grupo": g})
-        guardar_base_datos()
-        en.delete(0,"end"); act()
+        con = conectar_bd()
+        try:
+            cur = con.cursor()
+            cur.execute("INSERT INTO alumnos(nombre, grupo, tutor, parentesco_tutor, telefono_tutor) VALUES(%s,%s,%s,%s,%s)",
+                        (n, g, tutor, parentesco, telefono))
+            con.commit()
+        except Exception as e:
+            con.rollback()
+            messagebox.showerror("Error MySQL", f"No se pudo registrar el alumno: {e}")
+            return
+        finally:
+            con.close()
+        alumnos.append({"nombre": n, "grupo": g, "tutor": tutor,
+                        "parentesco_tutor": parentesco, "telefono_tutor": telefono})
+        en.delete(0,"end"); et.delete(0,"end"); ep.delete(0,"end"); tel.delete(0,"end"); act()
         messagebox.showinfo("Registro exitoso", f"{n} asignado a {g} correctamente.")
     crear_boton(form, "Guardar y asignar a docente", guardar).grid(row=4, column=0, columnspan=2, sticky="ew")
     act()
 
-# FUNCION PARA EDITAR ALUMNOS
+# ERIK AGREGA FUNCION PARA EDITAR ALUMNOS
 def editar():
     seleccionado = tabla.selection()
 
@@ -1086,7 +1169,7 @@ def mostrar_asistencia():
             for c, p in enumerate([5, 1, 1, 1]): fila.grid_columnconfigure(c, weight=p, minsize=70 if c else 200)
             faltas = contar_faltas(a["nombre"], a["grupo"])
             nivel, color_alerta, color_texto = nivel_alerta(faltas)
-            texto_nombre = f'{a["nombre"]}  |  Faltas: {faltas}'
+            texto_nombre = f'N.º de lista {idx + 1}  •  {a["nombre"]}  |  Faltas: {faltas}'
             tk.Label(fila, text=texto_nombre, bg=color_alerta if faltas else cf,
                      fg=color_texto if faltas else TEXTO, anchor="w", wraplength=300,
                      padx=8, pady=10, font=("Arial", 10, "bold" if faltas else "normal")).grid(row=0, column=0, sticky="nsew")
@@ -1119,7 +1202,7 @@ def mostrar_asistencia():
                 ON DUPLICATE KEY UPDATE estado=VALUES(estado), docente=VALUES(docente)""", pendientes)
             con.commit()
         except Exception as e:
-            con.rollback(); messagebox.showerror("Error al guardar", f"No se pudo guardar la asistencia.\n\nDetalle: {e}"); return
+            con.rollback(); messagebox.showerror("Error al guardar", f"MySQL no pudo guardar la asistencia.\n\nDetalle: {e}"); return
         finally:
             con.close()
         cargar_base_datos()
@@ -1128,11 +1211,12 @@ def mostrar_asistencia():
     busqueda.bind("<KeyRelease>", lambda e: (construir_filas(), cargar_existentes()))
     entrada_fecha.bind("<FocusOut>", lambda e: cargar_existentes())
     acciones = tk.Frame(panel_contenido, bg=FONDO); acciones.pack(fill="x", pady=(0, 14))
+    
+    #MALILLANY CAMBIO EL TAMAÑO DE LOS BOTONES 
 
     crear_boton(acciones, "Todos presentes", lambda: [v.set("Presente") for v in variables.values()]).pack(side="left", padx=(0, 10))
     crear_boton(acciones, "Limpiar", lambda: [v.set("Sin marcar") for v in variables.values()], color="#666666").pack(side="left")
     crear_boton(panel_contenido, f"Guardar asistencia {grupo_actual}", guardar_asistencia).pack(fill="x", pady=(0, 10))
-    
     construir_filas(); cargar_existentes()
 
 def mostrar_incidencias():
@@ -1166,7 +1250,7 @@ def mostrar_incidencias():
                         (fecha_hoy(), n, g, txt, usuario_actual))
             con.commit()
         except Exception as e:
-            con.rollback(); messagebox.showerror("Error ", f"No se pudo guardar la incidencia: {e}"); return
+            con.rollback(); messagebox.showerror("Error MySQL", f"No se pudo guardar la incidencia: {e}"); return
         finally:
             con.close()
         incidencias.append({"fecha": fecha_hoy(), "nombre": n, "grupo": g, "descripcion": txt, "docente": usuario_actual})
@@ -1175,9 +1259,11 @@ def mostrar_incidencias():
     crear_boton(form, "Guardar incidencia", guardar).grid(row=2, column=0, columnspan=2, sticky="ew", pady=12)
     act()
 
+# JADE, ADRIANA Y SARAHI COMBIARON LOS KPIS A REPORTE GENERAL
+
 def mostrar_reporte_general():
     if rol_actual != "director": return
-    preparar_pagina("Reporte general - Dirección", "Vista resumida de los seis grupos y actividad escolar.")
+    preparar_pagina("Reportes generales - Dirección", "Resumen de actividad, indicadores de asistencia y alertas de los seis grupos.")
     datos = [("Alumnos", len(alumnos), GUINDA, "♟"), ("Registros", len(registros), MENTA_OSCURO, "✓"),
              ("Incidencias", len(incidencias), "#8A75B5", "✎"), ("Cartas compromiso", len(cartas_compromiso), "#B36A16", "▤")]
     tarjetas = tk.Frame(panel_contenido, bg=FONDO); tarjetas.pack(fill="x", pady=5)
@@ -1194,6 +1280,7 @@ def mostrar_reporte_general():
         faltas = sum(1 for r in registros if r["grupo"] == g and r["estado"] == "Falta")
         retardos = sum(1 for r in registros if r["grupo"] == g and r["estado"] == "Retardo")
         tabla.insert("", "end", values=(g, len(lista), faltas, retardos))
+    mostrar_kpis(contenido_embebido=True)
 
 def mostrar_carga_masiva():
     if rol_actual != "director":
@@ -1206,7 +1293,8 @@ def mostrar_carga_masiva():
                        highlightbackground=GRIS_BORDE, highlightthickness=1)
     tarjeta.pack(fill="x", pady=(0, 16))
     tk.Label(tarjeta, text="¿Cómo preparar tu archivo?", bg=BLANCO, fg=GUINDA,
-             font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 10))
+             fo
+             nt=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 10))
     instrucciones = (
         "1. Descarga la plantilla de Excel.\n"
         "2. En la hoja 'Alumnos', escribe un alumno por fila.\n"
@@ -1230,50 +1318,90 @@ def mostrar_carga_masiva():
 
 def mostrar_lista_alumnos():
     if rol_actual != "director": return
-    preparar_pagina("Lista y administración de alumnos", "Selecciona un alumno para editar su nombre o grupo, o eliminarlo de la lista.")
-    tabla = crear_tabla(panel_contenido, ("nombre","grupo","faltas","alerta"), ("Nombre completo","Grupo","Total de faltas","Nivel de alerta"), altura=13)
-    tabla.tag_configure("amarillo", background="#FFF2B3", foreground="#6F5900")
-    tabla.tag_configure("naranja", background="#FFE0BD", foreground="#8A4300")
-    tabla.tag_configure("rojo", background="#FFD6D6", foreground="#900000")
-    tabla.tag_configure("normal", background=BLANCO, foreground=TEXTO)
+    preparar_pagina("Lista y administración de alumnos",
+                    "Los alumnos aparecen separados por grado y ordenados por primer apellido. Selecciona uno para editar o eliminar.")
+    tablas = {}
+    for grupo in ["1°", "2°", "3°", "4°", "5°", "6°"]:
+        tk.Label(panel_contenido, text=f"GRUPO {grupo}", bg=GUINDA, fg=BLANCO,
+                 font=("Arial", 12, "bold"), padx=10, pady=7).pack(fill="x", pady=(10, 0))
+        tabla = crear_tabla(panel_contenido, ("numero","nombre","faltas","alerta"),
+                            ("N.º lista","Nombre completo","Total de faltas","Nivel de alerta"), altura=7)
+        tabla.tag_configure("amarillo", background="#FFF2B3", foreground="#6F5900")
+        tabla.tag_configure("naranja", background="#FFE0BD", foreground="#900000")
+        tabla.tag_configure("rojo", background="#FFD6D6", foreground="#900000")
+        tabla.tag_configure("normal", background=BLANCO, foreground=TEXTO)
+        tablas[grupo] = tabla
+
     def actualizar():
-        tabla.delete(*tabla.get_children())
-        for idx, a in enumerate(alumnos_ordenados()):
-            faltas = contar_faltas(a["nombre"], a["grupo"]); nivel, _, _ = nivel_alerta(faltas)
-            tag = {"Amarillo":"amarillo", "Naranja":"naranja", "Rojo":"rojo"}.get(nivel, "normal")
-            tabla.insert("", "end", iid=str(idx), values=(a["nombre"], a["grupo"], faltas, nivel), tags=(tag,))
+        for tabla in tablas.values():
+            tabla.delete(*tabla.get_children())
+        for grupo, tabla in tablas.items():
+            lista = [a for a in alumnos_ordenados() if a["grupo"] == grupo]
+            for numero, a in enumerate(lista, start=1):
+                faltas = contar_faltas(a["nombre"], grupo)
+                nivel, _, _ = nivel_alerta(faltas)
+                tag = {"Amarillo":"amarillo", "Naranja":"naranja", "Rojo":"rojo"}.get(nivel, "normal")
+                tabla.insert("", "end", iid=f"{grupo}_{numero}", values=(numero, a["nombre"], faltas, nivel), tags=(tag,))
+
+    def alumno_seleccionado():
+        for grupo, tabla in tablas.items():
+            sel = tabla.selection()
+            if sel:
+                return tabla.item(sel[0], "values")[1], grupo
+        return None
+
     def editar_alumno():
-        sel = tabla.selection()
-        if not sel: messagebox.showwarning("Selecciona", "Selecciona un alumno."); return
-        vals = tabla.item(sel[0], "values"); nombre_original, grupo_original = vals[0], vals[1]
-        ventana = tk.Toplevel(root); ventana.title("Editar alumno"); ventana.configure(bg=FONDO); ventana.resizable(False, False); ventana.transient(root); ventana.grab_set()
+        elegido = alumno_seleccionado()
+        if not elegido:
+            messagebox.showwarning("Selecciona", "Selecciona un alumno de alguno de los grupos."); return
+        nombre_original, grupo_original = elegido
+        alumno = next(a for a in alumnos if a["nombre"] == nombre_original and a["grupo"] == grupo_original)
+        ventana = tk.Toplevel(root); ventana.title("Editar alumno"); ventana.configure(bg=FONDO)
+        ventana.resizable(False, False); ventana.transient(root); ventana.grab_set()
         marco = tk.Frame(ventana, bg=BLANCO, padx=22, pady=20); marco.pack(padx=14, pady=14)
-        tk.Label(marco, text="Nombre completo", bg=BLANCO, fg=GUINDA, font=("Arial", 9, "bold")).pack(anchor="w")
-        en = tk.Entry(marco, width=36, font=("Arial", 10)); en.pack(fill="x", pady=(4,12)); en.insert(0,nombre_original)
+        campos = {}
+        for etiqueta, clave, valor in [
+            ("Nombre completo", "nombre", nombre_original),
+            ("Nombre del tutor", "tutor", alumno.get("tutor","")),
+            ("Teléfono del tutor", "telefono_tutor", alumno.get("telefono_tutor",""))
+        ]:
+            tk.Label(marco, text=etiqueta, bg=BLANCO, fg=GUINDA, font=("Arial", 9, "bold")).pack(anchor="w")
+            entrada = tk.Entry(marco, width=38, font=("Arial", 10))
+            entrada.pack(fill="x", pady=(4, 9), ipady=4); entrada.insert(0, valor)
+            campos[clave] = entrada
         tk.Label(marco, text="Grupo", bg=BLANCO, fg=GUINDA, font=("Arial", 9, "bold")).pack(anchor="w")
-        eg = ttk.Combobox(marco, values=["1°","2°","3°","4°","5°","6°"], state="readonly", width=32); eg.pack(fill="x", pady=(4,14)); eg.set(grupo_original)
+        eg = ttk.Combobox(marco, values=["1°","2°","3°","4°","5°","6°"], state="readonly", width=35)
+        eg.pack(fill="x", pady=(4,14)); eg.set(grupo_original)
         def guardar_cambios():
-            nn=en.get().strip(); ng=eg.get()
-            if not nn or not ng: messagebox.showwarning("Datos incompletos", "Completa los campos."); return
+            nn=campos["nombre"].get().strip(); ng=eg.get()
+            tutor=campos["tutor"].get().strip()
+            telefono=campos["telefono_tutor"].get().strip()
+            if not nn or not ng:
+                messagebox.showwarning("Datos incompletos", "Completa el nombre y grupo."); return
             if (nn.casefold(),ng) != (nombre_original.casefold(),grupo_original) and any(x["nombre"].casefold()==nn.casefold() and x["grupo"]==ng for x in alumnos):
                 messagebox.showwarning("Duplicado", "Ya existe un alumno con ese nombre en ese grupo."); return
             con=conectar_bd()
             try:
                 cur=con.cursor()
-                cur.execute("UPDATE alumnos SET nombre=%s, grupo=%s WHERE nombre=%s AND grupo=%s", (nn,ng,nombre_original,grupo_original))
-                cur.execute("UPDATE registros SET nombre=%s, grupo=%s WHERE nombre=%s AND grupo=%s", (nn,ng,nombre_original,grupo_original))
-                cur.execute("UPDATE incidencias SET nombre=%s, grupo=%s WHERE nombre=%s AND grupo=%s", (nn,ng,nombre_original,grupo_original))
-                cur.execute("UPDATE cartas_compromiso SET nombre=%s, grupo=%s WHERE nombre=%s AND grupo=%s", (nn,ng,nombre_original,grupo_original))
+                cur.execute("""UPDATE alumnos SET nombre=%s, grupo=%s, tutor=%s,
+                                telefono_tutor=%s WHERE nombre=%s AND grupo=%s""",
+                            (nn,ng,tutor,telefono,nombre_original,grupo_original))
+                for tabla_db in ("registros","incidencias","cartas_compromiso"):
+                    cur.execute(f"UPDATE {tabla_db} SET nombre=%s, grupo=%s WHERE nombre=%s AND grupo=%s",
+                                (nn,ng,nombre_original,grupo_original))
                 con.commit()
             except Exception as e:
                 con.rollback(); messagebox.showerror("Error MySQL", f"No se pudo actualizar: {e}"); return
             finally: con.close()
-            cargar_base_datos(); actualizar(); ventana.destroy(); messagebox.showinfo("Actualizado", "La información del alumno y sus referencias fueron actualizadas.")
+            cargar_base_datos(); actualizar(); ventana.destroy()
+            messagebox.showinfo("Actualizado", "Se actualizaron los datos del alumno y su tutor.")
         crear_boton(marco,"Guardar cambios",guardar_cambios).pack(fill="x")
+
     def eliminar_alumno():
-        sel=tabla.selection()
-        if not sel: messagebox.showwarning("Selecciona", "Selecciona un alumno."); return
-        vals=tabla.item(sel[0],"values"); n,g=vals[0],vals[1]
+        elegido = alumno_seleccionado()
+        if not elegido:
+            messagebox.showwarning("Selecciona", "Selecciona un alumno de alguno de los grupos."); return
+        n,g=elegido
         if not messagebox.askyesno("Confirmar eliminación", f"¿Eliminar a {n} del grupo {g}? También se eliminarán sus asistencias, incidencias y cartas relacionadas."): return
         con=conectar_bd()
         try:
@@ -1284,17 +1412,19 @@ def mostrar_lista_alumnos():
         except Exception as e:
             con.rollback(); messagebox.showerror("Error MySQL",str(e)); return
         finally: con.close()
-        cargar_base_datos(); actualizar(); messagebox.showinfo("Eliminado", "El alumno fue eliminado.")
-    acciones=tk.Frame(panel_contenido,bg=FONDO); acciones.pack(fill="x",pady=(0,12))
+        cargar_base_datos(); actualizar()
+        messagebox.showinfo("Eliminado", "El alumno fue eliminado.")
+    acciones=tk.Frame(panel_contenido,bg=FONDO); acciones.pack(fill="x",pady=(8,12))
     crear_boton(acciones,"Editar alumno",editar_alumno).pack(side="left",padx=4)
     crear_boton(acciones,"Eliminar alumno",eliminar_alumno,"#A83232").pack(side="left",padx=4)
-    crear_boton(acciones,"Actualizar lista",actualizar,"#6B7890").pack(side="left",padx=4)
+    crear_boton(acciones,"Actualizar listas",actualizar,"#6B7890").pack(side="left",padx=4)
     actualizar()
 
-def mostrar_kpis():
+
+def mostrar_kpis(contenido_embebido=False):
     if rol_actual != "director": return
-    preparar_pagina("Indicadores KPI de asistencia",
-                    "Resumen general y alertas por número acumulado de faltas.")
+    if not contenido_embebido:
+        preparar_pagina("Reportes generales", "Indicadores de asistencia y alertas. Consulta esta información desde Reportes generales.")
     total_alumnos = len(alumnos)
     total_presentes = sum(r["estado"] == "Presente" for r in registros)
     total_faltas = sum(r["estado"] == "Falta" for r in registros)
@@ -1380,66 +1510,212 @@ def mostrar_reportes_completos():
 
 def mostrar_cartas():
     if rol_actual != "director": return
-    preparar_pagina("Cartas compromiso para tutor", "Genera cartas para cualquier grupo.")
+    preparar_pagina(
+        "Cartas compromiso de acompañamiento escolar",
+        "Genera el documento de seguimiento con los compromisos de la familia y de la escuela."
+    )
     if not alumnos:
-        tk.Label(panel_contenido, text="No hay alumnos registrados.", bg=FONDO).pack(anchor="w"); return
-    form = tk.Frame(panel_contenido, bg=BLANCO, padx=22, pady=22, highlightbackground=GRIS_BORDE, highlightthickness=1)
-    form.pack(fill="x", pady=(0, 18))
-    tk.Label(form, text="Alumno:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=0, column=0, sticky="w", pady=6)
-ops = [f'{a["nombre"]} | {a["grupo"]}' for a in alumnos_ordenados()]
+        tk.Label(panel_contenido, text="No hay alumnos registrados.", bg=FONDO).pack(anchor="w")
+        return
 
-sel = ttk.Combobox(
-    form,
-    values=ops,
-    font=("Arial", 11)
-)
-sel.grid(row=0, column=1, sticky="ew", padx=8, pady=6)
+    form = tk.Frame(panel_contenido, bg=BLANCO, padx=18, pady=18,
+                    highlightbackground=GRIS_BORDE, highlightthickness=1)
+    form.pack(fill="x", pady=(0, 16))
 
-def filtrar_alumnos(event=None):
-    texto = sel.get().strip()
+    tk.Label(form, text="Buscar alumno:", bg=BLANCO, fg=GUINDA,
+             font=("Arial", 10, "bold")).grid(row=0, column=0, sticky="w", pady=5)
+    buscar = tk.Entry(form, font=("Arial", 11), relief="solid", bd=1)
+    buscar.grid(row=0, column=1, sticky="ew", padx=8, pady=5, ipady=4)
 
-    if texto:
-        coincidencias = [
-            alumno for alumno in ops
-            if texto.casefold() in alumno.split(" | ")[0].casefold()
-        ]
-    else:
-        coincidencias = ops
+    tk.Label(form, text="Alumno seleccionado:", bg=BLANCO,
+             font=("Arial", 10, "bold")).grid(row=1, column=0, sticky="w", pady=5)
+    opciones = ttk.Combobox(form, state="readonly", font=("Arial", 10))
+    opciones.grid(row=1, column=1, sticky="ew", padx=8, pady=5)
 
-    sel["values"] = coincidencias
-    sel.set(texto)
+    tk.Label(form, text="Lugar:", bg=BLANCO, font=("Arial", 10, "bold")).grid(
+        row=2, column=0, sticky="w", pady=5)
+    lugar = tk.Entry(form, font=("Arial", 10), relief="solid", bd=1)
+    lugar.insert(0, "Escuela Primaria Nezahualcóyotl")
+    lugar.grid(row=2, column=1, sticky="ew", padx=8, pady=5, ipady=4)
 
-sel.bind("<KeyRelease>", filtrar_alumnos)
+    campos_tutor = {}
+    for fila, (etiqueta, clave) in enumerate([
+        ("Nombre de madre, padre o tutor(a):", "tutor"),
+        ("Teléfono del tutor(a):", "telefono_tutor")
+    ], start=3):
+        tk.Label(form, text=etiqueta, bg=BLANCO,
+                 font=("Arial", 10, "bold")).grid(row=fila, column=0, sticky="w", pady=5)
+        entrada = tk.Entry(form, font=("Arial", 10), relief="solid", bd=1)
+        entrada.grid(row=fila, column=1, sticky="ew", padx=8, pady=5, ipady=4)
+        campos_tutor[clave] = entrada
 
-tk.Label(form, text="Nombre del tutor:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=1, column=0, sticky="w", pady=6)
-    et=tk.Entry(form, font=("Arial", 11), relief="solid", bd=1); et.grid(row=1, column=1, sticky="ew", padx=8, pady=6, ipady=4)
-    tk.Label(form, text="Motivo:", bg=BLANCO, font=("Arial", 10, "bold")).grid(row=2, column=0, sticky="nw", pady=6)
-    em=tk.Text(form, height=4, wrap="word", relief="solid", bd=1, font=("Arial", 11)); em.grid(row=2, column=1, sticky="ew", padx=8, pady=6)
+    tk.Label(form, text="Situación detectada:", bg=BLANCO, fg=GUINDA,
+             font=("Arial", 10, "bold")).grid(row=6, column=0, sticky="nw", pady=7)
+    motivos = [
+        "Inasistencias frecuentes",
+        "Retardos reiterados",
+        "Incidencia de convivencia / conducta",
+        "Situación de salud o seguimiento especial"
+    ]
+    variables_motivo = []
+    marco_motivos = tk.Frame(form, bg=BLANCO)
+    marco_motivos.grid(row=6, column=1, sticky="w", padx=8, pady=5)
+    for motivo in motivos:
+        var = tk.BooleanVar(value=False)
+        variables_motivo.append((motivo, var))
+        tk.Checkbutton(marco_motivos, text=motivo, variable=var,
+                       bg=BLANCO, activebackground=BLANCO,
+                       font=("Arial", 9)).pack(anchor="w")
+
+    tk.Label(form, text="Acuerdo o medida concreta (opcional):", bg=BLANCO,
+             font=("Arial", 10, "bold")).grid(row=7, column=0, sticky="nw", pady=5)
+    acuerdo = tk.Text(form, height=3, wrap="word", relief="solid", bd=1,
+                      font=("Arial", 10))
+    acuerdo.grid(row=7, column=1, sticky="ew", padx=8, pady=5)
+
+    tk.Label(form, text="Fecha para revisar el avance:", bg=BLANCO,
+             font=("Arial", 10, "bold")).grid(row=8, column=0, sticky="w", pady=5)
+    fecha_seguimiento = tk.Entry(form, font=("Arial", 10), relief="solid", bd=1)
+    fecha_seguimiento.grid(row=8, column=1, sticky="ew", padx=8, pady=5, ipady=4)
+    fecha_seguimiento.insert(0, "________________")
+
     form.grid_columnconfigure(1, weight=1)
-    tabla=crear_tabla(panel_contenido, ("fecha","nombre","grupo","tutor"), ("Fecha","Alumno","Grupo","Tutor"), altura=7)
+
+    def alumno_elegido():
+        valor = opciones.get()
+        if not valor: return None
+        partes = valor.split(" | ", 2)
+        if len(partes) != 3: return None
+        grupo, _, nombre = partes
+        return next((a for a in alumnos
+                     if a["grupo"] == grupo and a["nombre"] == nombre), None)
+
+    def cargar_tutor(_=None):
+        a = alumno_elegido()
+        if not a: return
+        for clave, campo in campos_tutor.items():
+            campo.delete(0, "end")
+            campo.insert(0, a.get(clave, "") or "")
+
+    def actualizar_opciones(_=None):
+        texto = buscar.get().strip().casefold()
+        valores = []
+        for grupo in ["1°", "2°", "3°", "4°", "5°", "6°"]:
+            lista_grupo = [a for a in alumnos_ordenados() if a["grupo"] == grupo]
+            for numero, a in enumerate(lista_grupo, start=1):
+                etiqueta = f'{grupo} | Lista {numero} | {a["nombre"]}'
+                if not texto or texto in etiqueta.casefold():
+                    valores.append(etiqueta)
+        opciones["values"] = valores
+        if valores:
+            opciones.current(0)
+            cargar_tutor()
+        else:
+            opciones.set("")
+            for campo in campos_tutor.values():
+                campo.delete(0, "end")
+
+    opciones.bind("<<ComboboxSelected>>", cargar_tutor)
+    buscar.bind("<KeyRelease>", actualizar_opciones)
+
+    tabla = crear_tabla(panel_contenido, ("fecha", "nombre", "grupo", "tutor"),
+                        ("Fecha", "Alumno", "Grupo", "Madre, padre o tutor(a)"), altura=6)
+
     def act():
         tabla.delete(*tabla.get_children())
-        for c in reversed(cartas_compromiso): tabla.insert("", "end", values=(c["fecha"], c["nombre"], c["grupo"], c["tutor"]))
+        for c in reversed(cartas_compromiso):
+            tabla.insert("", "end", values=(
+                c["fecha"], c["nombre"], c["grupo"], c["tutor"]
+            ))
+
     def gen():
-        if not sel.get(): return
-        tut=et.get().strip(); mot=em.get("1.0","end").strip()
-        if not tut or not mot: messagebox.showwarning("Incompleto", "Escribe tutor y motivo"); return
-        n,g=sel.get().split(" | ",1)
-        contenido = (f"CARTA COMPROMISO PARA TUTOR\nSISTEMA DE ASISTENCIA ESCOLAR\n\nFecha: {fecha_hoy()}\nNombre del alumno: {n}\nGrupo: {g}\nNombre del tutor: {tut}\n\nMotivo:\n{mot}\n\nFirma del tutor: __________________________\n\nFirma de dirección: _______________________\n")
+        a = alumno_elegido()
+        if not a:
+            messagebox.showwarning("Selecciona alumno", "Busca y selecciona un alumno.")
+            return
+        tut = campos_tutor["tutor"].get().strip()
+        telefono = campos_tutor["telefono_tutor"].get().strip()
+        if not tut:
+            messagebox.showwarning("Dato incompleto", "Escribe el nombre de madre, padre o tutor(a).")
+            return
+
+        n, g = a["nombre"], a["grupo"]
+        fecha = fecha_hoy()
+        lugar_texto = lugar.get().strip() or "________________________"
+        seleccionados = [motivo for motivo, var in variables_motivo if var.get()]
+        lineas_motivo = "\\n".join(
+            "[X] " + m if m in seleccionados else "[ ] " + m for m in motivos
+        )
+        acuerdo_texto = acuerdo.get("1.0", "end").strip()
+        fecha_revision = fecha_seguimiento.get().strip() or "________________"
+
+    # SARAHI AGREGA LOS CAMBIOS PARA EL CONTENIDO DE LAS CARTAS COMPROMISO 
+
+        contenido = (
+            "CARTA COMPROMISO DE ACOMPAÑAMIENTO ESCOLAR\\n"
+            "Escuela Primaria Nezahualcóyotl — Seguimiento de Asistencia y Bienestar Escolar\\n\\n"
+            f"Lugar y fecha: {lugar_texto}, {fecha}\\n"
+            f"Quien suscribe, C. {tut}, en mi carácter de {'madre / padre / tutor(a)'} "
+            f"del alumno/a {n}, cursante del {g} grado, grupo ______, reconozco haber sido "
+            "informado(a) sobre la situación detectada en el seguimiento escolar relacionada con:\\n"
+            f"{lineas_motivo}\\n\\n"
+            "Compromisos de la familia / tutor(a):\\n"
+            "1. Favorecer la puntualidad y asistencia regular del alumno/a, notificando "
+            "oportunamente a la escuela (mediante los canales establecidos) cuando existan "
+            "motivos de salud, traslado u otra eventualidad.\\n"
+            "2. Dar seguimiento en casa a las indicaciones, tareas o apoyos acordados con el "
+            "docente para que el alumno/a no pierda continuidad en sus clases.\\n"
+            "3. Mantener comunicación respetuosa y constante con el docente y, en su caso, "
+            "con la dirección escolar.\\n\\n"
+            "Compromisos de la escuela / seguimiento:\\n"
+            "1. Registrar y dar seguimiento oportuno a la asistencia y evolución del alumno/a.\\n"
+            "2. Orientar a la familia sobre las medidas de apoyo académico o de atención escolar "
+            "que correspondan dentro de las posibilidades institucionales.\\n\\n"
+            f"Acuerdo o medida concreta: {acuerdo_texto or 'No se especificó.'}\\n"
+            f"Fecha para revisar el avance: {fecha_revision}\\n"
+            f"Teléfono de contacto del tutor(a): {telefono or 'No proporcionado.'}\\n\\n"
+            "Leído el presente documento y de común acuerdo, firmamos de conformidad:\\n\\n\\n"
+            "__________________________________                 __________________________________\\n"
+            "Nombre y firma de madre, padre o tutor/a              "
+            "Nombre y firma del docente / autoridad escolar\\n"
+        )
+
         con = conectar_bd()
         try:
             cur = con.cursor()
-            cur.execute("INSERT INTO cartas_compromiso(fecha,nombre,grupo,tutor,contenido) VALUES(%s,%s,%s,%s,%s)",
-                        (fecha_hoy(), n, g, tut, contenido))
+            cur.execute(
+                "UPDATE alumnos SET tutor=%s, telefono_tutor=%s "
+                "WHERE nombre=%s AND grupo=%s",
+                (tut, telefono, n, g)
+            )
+            cur.execute(
+                "INSERT INTO cartas_compromiso(fecha,nombre,grupo,tutor,contenido) "
+                "VALUES(%s,%s,%s,%s,%s)",
+                (fecha, n, g, tut, contenido)
+            )
             con.commit()
         except Exception as e:
-            con.rollback(); messagebox.showerror("Error MySQL", f"No se pudo guardar la carta: {e}"); return
+            con.rollback()
+            messagebox.showerror("Error MySQL", f"No se pudo guardar la carta: {e}")
+            return
         finally:
             con.close()
-        cartas_compromiso.append({"fecha": fecha_hoy(), "nombre": n, "grupo": g, "tutor": tut, "contenido": contenido})
-        act(); exportar_txt(f"carta_compromiso_{n.replace(' ', '_')}.txt", contenido)
-    crear_boton(form, "Generar y guardar carta", gen).grid(row=3, column=0, columnspan=2, sticky="ew", pady=12)
+
+        a["tutor"], a["telefono_tutor"] = tut, telefono
+        cartas_compromiso.append({
+            "fecha": fecha, "nombre": n, "grupo": g,
+            "tutor": tut, "contenido": contenido
+        })
+        act()
+        exportar_txt(f"carta_compromiso_{n.replace(' ', '_')}.pdf", contenido)
+        messagebox.showinfo("Carta generada", "La carta compromiso se guardó en la base de datos y se exportó como archivo de texto.")
+
+    crear_boton(form, "Generar y guardar carta", gen).grid(
+        row=9, column=0, columnspan=2, sticky="ew", pady=12
+    )
+    actualizar_opciones()
     act()
+
 
 def centrar_ventana():
     root.update_idletasks()
