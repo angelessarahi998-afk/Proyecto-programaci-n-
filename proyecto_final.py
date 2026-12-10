@@ -483,7 +483,7 @@ def mostrar_login():
                   bg="#FFF8FA", highlightthickness=1, highlightbackground=ROSA)
     ec.pack(side="left", ipady=10, fill="x", expand=True)
 
-#ERIK AGREGO BOTON PARA MOSTRAR CONTRASEÑA
+#ERIK AGREGO BOTON PARA MOSTRAR
     def alternar_password():
         visible = ec.cget("show") == ""
         ec.configure(show="●" if visible else "")
