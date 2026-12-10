@@ -1293,7 +1293,7 @@ def mostrar_carga_masiva():
                        highlightbackground=GRIS_BORDE, highlightthickness=1)
     tarjeta.pack(fill="x", pady=(0, 16))
     tk.Label(tarjeta, text="¿Cómo preparar tu archivo?", bg=BLANCO, fg=GUINDA,
-             fo
+            
              nt=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 10))
     instrucciones = (
         "1. Descarga la plantilla de Excel.\n"
